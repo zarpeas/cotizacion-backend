@@ -21,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -75,6 +76,23 @@ class CotizacionComandoServiceGuardarTest {
         verify(calculo, never()).calcular(any(), anyBoolean());
     }
 
+    @Test
+    void guardaValoresUnitariosAlActualizar() {
+        MuebleInputDTO input = inputBase();
+        CotizacionDetalle detalle = new CotizacionDetalle();
+        CotizacionCalculoService.Resultado resultado = resultadoUnitario();
+
+        when(cotizacionRepo.findById(1)).thenReturn(Optional.of(new Cotizacion()));
+        when(detalleRepo.findByCotizacion_IdCotizacion(1)).thenReturn(List.of(detalle));
+        when(calculo.calcular(input, false)).thenReturn(resultado);
+        when(calculo.respuesta(resultado)).thenReturn(CotizacionResponseDTO.builder().build());
+
+        service.actualizar(1, input);
+
+        assertEquals(0, BigDecimal.valueOf(100000).compareTo(detalle.getCostoFabricacion()));
+        assertEquals(0, BigDecimal.valueOf(250000).compareTo(detalle.getPrecioVentaSugerido()));
+    }
+
     private MuebleInputDTO inputBase() {
         MuebleInputDTO input = new MuebleInputDTO();
         input.setCodigoFamilia("Familia prueba");
@@ -93,6 +111,17 @@ class CotizacionComandoServiceGuardarTest {
     }
 
     private CotizacionCalculoService.Resultado prepararCalculo() {
+        CotizacionCalculoService.Resultado resultado = resultadoUnitario();
+
+        when(calculo.respuesta(resultado)).thenReturn(CotizacionResponseDTO.builder().build());
+        when(clienteRepo.findById(1L)).thenReturn(Optional.of(new Cliente()));
+        when(usuarioRepo.findById(2L)).thenReturn(Optional.of(new Usuario()));
+        when(cotizacionRepo.findMaxCorrelativoPorPrefijo(anyString())).thenReturn(0L);
+        when(cotizacionRepo.save(any(Cotizacion.class))).thenAnswer(inv -> inv.getArgument(0));
+        return resultado;
+    }
+
+    private CotizacionCalculoService.Resultado resultadoUnitario() {
         ReglasMarkup regla = ReglasMarkup.builder()
                 .idReglasMarkup(1)
                 .markup(new BigDecimal("2.50"))
@@ -103,16 +132,9 @@ class CotizacionComandoServiceGuardarTest {
                 .mapeMedianaPct(BigDecimal.valueOf(11.8))
                 .modelo("regresion")
                 .build();
-        CotizacionCalculoService.Resultado resultado = new CotizacionCalculoService.Resultado(
+        return new CotizacionCalculoService.Resultado(
                 null, null, null, null, null, regla, prediccion, 0, 1,
                 BigDecimal.valueOf(100000), BigDecimal.valueOf(250000));
-
-        when(calculo.respuesta(resultado)).thenReturn(CotizacionResponseDTO.builder().build());
-        when(clienteRepo.findById(1L)).thenReturn(Optional.of(new Cliente()));
-        when(usuarioRepo.findById(2L)).thenReturn(Optional.of(new Usuario()));
-        when(cotizacionRepo.findMaxCorrelativoPorPrefijo(anyString())).thenReturn(0L);
-        when(cotizacionRepo.save(any(Cotizacion.class))).thenAnswer(inv -> inv.getArgument(0));
-        return resultado;
     }
 
     private CotizacionDetalle detalleGuardado() {

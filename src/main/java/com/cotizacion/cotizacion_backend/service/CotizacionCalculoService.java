@@ -95,8 +95,8 @@ public class CotizacionCalculoService {
         BigDecimal costoCrudo = prediccion.getCostoFabricacionUnitario();
         // El peso chileno no tiene centavos: se guarda en pesos enteros.
         BigDecimal costoFabricacion = costoCrudo.setScale(0, RoundingMode.HALF_UP);
-        // El precio se calcula con el valor crudo y se redondea una sola vez.
-        BigDecimal precioVentaSugerido = costoCrudo.multiply(regla.getMarkup())
+        // El precio usa el costo ya redondeado que muestra el wizard y se redondea una sola vez.
+        BigDecimal precioVentaSugerido = costoFabricacion.multiply(regla.getMarkup())
                 .setScale(0, RoundingMode.HALF_UP);
 
         return new Resultado(

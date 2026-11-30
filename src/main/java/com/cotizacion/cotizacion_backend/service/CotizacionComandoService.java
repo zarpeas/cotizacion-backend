@@ -118,8 +118,8 @@ public class CotizacionComandoService {
         ReglasMarkup regla = resultado.regla();
         PrediccionResponseDTO responseML = resultado.prediccion();
         Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
-        BigDecimal costoFab = total(resultado.costoFabricacion(), cantidadMuebles);
-        BigDecimal precioVentaSugerido = total(resultado.precioVentaSugerido(), cantidadMuebles);
+        BigDecimal costoFab = resultado.costoFabricacion();
+        BigDecimal precioVentaSugerido = resultado.precioVentaSugerido();
         Integer nPuertas = resultado.nPuertas();
         Integer nCuerpos = resultado.nCuerpos();
 
@@ -228,12 +228,6 @@ public class CotizacionComandoService {
         cotizacion.setObservaciones("Aprobada por el asesor comercial.");
 
         cotizacionRepo.save(cotizacion);
-    }
-
-    /** Total en pesos enteros a partir del valor unitario y la cantidad. */
-    private BigDecimal total(BigDecimal unitario, Integer cantidad) {
-        return unitario.multiply(BigDecimal.valueOf(cantidad))
-                .setScale(0, RoundingMode.HALF_UP);
     }
 
     /** Siguiente número libre del año, basado en el mayor ya registrado. */
