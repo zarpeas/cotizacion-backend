@@ -1,9 +1,11 @@
 package com.cotizacion.cotizacion_backend.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 public class LoginRequest {
 
-    private String username;
-    private String password;
+    @NotBlank private String username;
+    @NotBlank private String password;
 
     public String getUsername() {
         return username;

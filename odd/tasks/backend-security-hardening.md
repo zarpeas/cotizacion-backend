@@ -1,0 +1,30 @@
+# Backend security hardening
+
+Objective: close the audited high-severity findings (no authorization, client-supplied identity, client-trusted pricing) plus the configuration findings. Branches: backend `security/hardening-auth-pricing`, frontend `security/hardening-client-integration`. Delivery: work-unit commits on each feature branch; no push or PR. Test runners: backend `.\mvnw test`, frontend `npx ng test --watch=false`.
+
+## Specs
+
+S1. "de acuerdo aplica todo los cambios de rerreccion" — user acceptance of all corrections proposed in the preceding audit report: (1) add real Spring Security with server-derived roles; (2) derive `idUsuario` from the authenticated principal and validate quote ownership instead of accepting it as a request param; (3) recompute cost and price on `/confirmar`, ignoring client-supplied values, and add `@Valid`; (4) rotate/remove the hardcoded DB password, restrict CORS, stop leaking exception internals, disable `show-sql`, and stop trusting `useSSL=false`.
+
+S2. "si" — user authorization to review and correct the backend repo `D:\PI1\cotizacion-backend`.
+
+S3. Session-based authentication is the chosen mechanism: the backend creates an `HttpSession` on successful login; the frontend sends credentials and the CSRF token on every `/api` request. Client-side role/identity data remains display-only and is never used for authorization.
+
+S4. Authorization matrix: `/api/auth/login` public; `/api/usuarios/**`, `/api/reportes/**`, `/api/dashboard/**` and quote accept/reject require `ADMIN`; other `/api/**` endpoints require authentication; non-admin users may only read or mutate their own quotes; client creation/edit/deletion requires `ADMIN`.
+
+S5. Verification: backend `.\mvnw test`; frontend `npx ng test --watch=false`; differential behavior of `/predecir` (public-ish prediction) and quote listing must remain unchanged for an authenticated admin apart from the identity/price fixes.
+
+## Tasks
+
+T1 — S1,S3,S4 — backend authentication/authorization layer (pom, SecurityConfig, principal, UserDetailsService, AuthController, CORS) — route: inline — risk: item 2 (security) — commit: pending.
+T2 — S1,S4 — backend identity/ownership and server-side pricing (controllers, facade, services, repository query, DTO validation, tests) — route: inline — risk: item 2 (security) — commit: pending.
+T3 — S1 — backend configuration hygiene (properties, exception handling, ML error messages, env-only DB credentials) — route: inline — risk: item 5 (environment) — commit: pending.
+T4 — S3 — frontend session integration (credential/CSRF interceptor, login/logout through AuthService, stop sending identity params and client prices) — route: inline — risk: item 3 (shared HTTP behavior) — commit: pending.
+
+## Log
+
+L1: "quiero que hagas auditoria ciberseguridad del sistema"
+L2: "si"
+L3: "de acuerdo aplica todo los cambios de rerreccion"
+Baseline 2026-11-29: `.\mvnw test` -> BUILD SUCCESS (3 tests; 1 context test logs a pre-existing MySQL FK type warning and Mockito self-attach warning). Frontend baseline: stock `app.spec.ts` title test is known stale per AGENTS.md.
+Design decision: HTTP session + cookie CSRF rather than JWT, so the role and user id never have to be trusted from browser storage.
