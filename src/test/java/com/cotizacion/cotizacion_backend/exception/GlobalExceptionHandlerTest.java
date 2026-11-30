@@ -3,6 +3,7 @@ package com.cotizacion.cotizacion_backend.exception;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
@@ -30,5 +31,15 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
         assertEquals("No tiene acceso a esta cotización", response.getBody().get("message"));
+    }
+
+    @Test
+    void authenticationFailureReturnsUnauthorizedWithAClearMessage() {
+        ResponseEntity<Map<String, Object>> response =
+                handler.handleAuthentication(new BadCredentialsException("Bad credentials"));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        assertEquals("Usuario o contraseña incorrectos", response.getBody().get("message"));
+        assertFalse(String.valueOf(response.getBody().get("message")).contains("Bad credentials"));
     }
 }
