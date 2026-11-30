@@ -2,6 +2,7 @@ package com.cotizacion.cotizacion_backend.service;
 
 import com.cotizacion.cotizacion_backend.dto.CotizacionResponseDTO;
 import com.cotizacion.cotizacion_backend.dto.MuebleInputDTO;
+import com.cotizacion.cotizacion_backend.entity.ReglasMarkup;
 import com.cotizacion.cotizacion_backend.entity.Usuario;
 import com.cotizacion.cotizacion_backend.repository.CotizacionRepository;
 import com.cotizacion.cotizacion_backend.security.AppUserPrincipal;
@@ -15,6 +16,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -30,6 +33,7 @@ class CotizacionServiceAccesoTest {
     @Mock private CotizacionConsultaService consulta;
     @Mock private CotizacionComandoService comando;
     @Mock private CotizacionCalculoService calculo;
+    @Mock private PrediccionSesionService prediccionSesion;
     @Mock private CotizacionRepository cotizacionRepo;
 
     @InjectMocks private CotizacionService service;
@@ -37,12 +41,50 @@ class CotizacionServiceAccesoTest {
     @Test
     void usaElIdDelPrincipalAutenticadoParaGuardar() {
         MuebleInputDTO input = new MuebleInputDTO();
+        CotizacionCalculoService.Resultado resultado = resultado();
         CotizacionResponseDTO esperada = CotizacionResponseDTO.builder().build();
-        when(comando.guardar(input, 7, 42)).thenReturn(esperada);
+        when(prediccionSesion.obtener(input)).thenReturn(resultado);
+        when(comando.guardar(input, 7, 42, resultado)).thenReturn(esperada);
 
         assertEquals(esperada, service.procesarYGuardarCotizacion(input, 7, principal(42, "ASESOR")));
 
-        verify(comando).guardar(input, 7, 42);
+        verify(comando).guardar(input, 7, 42, resultado);
+        verify(prediccionSesion).limpiar();
+    }
+
+    @Test
+    void predecirGuardaLaUnicaPrediccionEnLaSesion() {
+        MuebleInputDTO input = new MuebleInputDTO();
+        CotizacionCalculoService.Resultado resultado = resultado();
+        CotizacionResponseDTO esperada = CotizacionResponseDTO.builder().build();
+        when(calculo.calcular(input, true)).thenReturn(resultado);
+        when(calculo.respuesta(resultado)).thenReturn(esperada);
+
+        assertEquals(esperada, service.procesarCotizacion(input));
+
+        verify(calculo).calcular(input, true);
+        verify(calculo, never()).calcular(input, false);
+        verify(prediccionSesion).guardar(input, resultado);
+    }
+
+    @Test
+    void confirmarSinPrediccionPreviaFallaSinLlamarAlMl() {
+        MuebleInputDTO input = new MuebleInputDTO();
+        when(prediccionSesion.obtener(input))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "sin predicción"));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.procesarYGuardarCotizacion(input, 7, principal(42, "ASESOR")));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verifyNoInteractions(comando, calculo);
+        verify(prediccionSesion, never()).limpiar();
+    }
+
+    private CotizacionCalculoService.Resultado resultado() {
+        return new CotizacionCalculoService.Resultado(null, null, null, null, null,
+                ReglasMarkup.builder().markup(new BigDecimal("2.50")).build(), null, 1, 1,
+                BigDecimal.valueOf(100000), BigDecimal.valueOf(250000));
     }
 
     @Test

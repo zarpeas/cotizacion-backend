@@ -25,7 +25,9 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -49,12 +51,13 @@ class CotizacionComandoServiceGuardarTest {
         input.setCostoFabricacionTotal(BigDecimal.valueOf(1));
         input.setPrecioVentaSugerido(BigDecimal.valueOf(1));
 
-        prepararCalculo(input);
-        service.guardar(input, 1, 2);
+        CotizacionCalculoService.Resultado resultado = prepararCalculo();
+        service.guardar(input, 1, 2, resultado);
 
         CotizacionDetalle guardado = detalleGuardado();
-        assertEquals(0, BigDecimal.valueOf(1200000).compareTo(guardado.getCostoFabricacion()));
-        assertEquals(0, BigDecimal.valueOf(3000000).compareTo(guardado.getPrecioVentaSugerido()));
+        assertEquals(0, BigDecimal.valueOf(100000).compareTo(guardado.getCostoFabricacion()));
+        assertEquals(0, BigDecimal.valueOf(250000).compareTo(guardado.getPrecioVentaSugerido()));
+        verify(calculo, never()).calcular(any(), anyBoolean());
     }
 
     @Test
@@ -63,12 +66,13 @@ class CotizacionComandoServiceGuardarTest {
         input.setCostoFabricacionUnitario(BigDecimal.valueOf(100000));
         input.setPrecioVentaSugerido(BigDecimal.valueOf(250000));
 
-        prepararCalculo(input);
-        service.guardar(input, 1, 2);
+        CotizacionCalculoService.Resultado resultado = prepararCalculo();
+        service.guardar(input, 1, 2, resultado);
 
         CotizacionDetalle guardado = detalleGuardado();
-        assertEquals(0, BigDecimal.valueOf(1200000).compareTo(guardado.getCostoFabricacion()));
-        assertEquals(0, BigDecimal.valueOf(3000000).compareTo(guardado.getPrecioVentaSugerido()));
+        assertEquals(0, BigDecimal.valueOf(100000).compareTo(guardado.getCostoFabricacion()));
+        assertEquals(0, BigDecimal.valueOf(250000).compareTo(guardado.getPrecioVentaSugerido()));
+        verify(calculo, never()).calcular(any(), anyBoolean());
     }
 
     private MuebleInputDTO inputBase() {
@@ -88,7 +92,7 @@ class CotizacionComandoServiceGuardarTest {
         return input;
     }
 
-    private void prepararCalculo(MuebleInputDTO input) {
+    private CotizacionCalculoService.Resultado prepararCalculo() {
         ReglasMarkup regla = ReglasMarkup.builder()
                 .idReglasMarkup(1)
                 .markup(new BigDecimal("2.50"))
@@ -103,12 +107,12 @@ class CotizacionComandoServiceGuardarTest {
                 null, null, null, null, null, regla, prediccion, 0, 1,
                 BigDecimal.valueOf(100000), BigDecimal.valueOf(250000));
 
-        when(calculo.calcular(input, false)).thenReturn(resultado);
         when(calculo.respuesta(resultado)).thenReturn(CotizacionResponseDTO.builder().build());
         when(clienteRepo.findById(1L)).thenReturn(Optional.of(new Cliente()));
         when(usuarioRepo.findById(2L)).thenReturn(Optional.of(new Usuario()));
         when(cotizacionRepo.findMaxCorrelativoPorPrefijo(anyString())).thenReturn(0L);
         when(cotizacionRepo.save(any(Cotizacion.class))).thenAnswer(inv -> inv.getArgument(0));
+        return resultado;
     }
 
     private CotizacionDetalle detalleGuardado() {

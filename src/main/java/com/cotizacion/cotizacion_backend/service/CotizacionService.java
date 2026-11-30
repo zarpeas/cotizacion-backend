@@ -21,6 +21,7 @@ public class CotizacionService {
     @Autowired private CotizacionConsultaService consulta;
     @Autowired private CotizacionComandoService comando;
     @Autowired private CotizacionCalculoService calculo;
+    @Autowired private PrediccionSesionService prediccionSesion;
     @Autowired private CotizacionRepository cotizacionRepo;
 
     private static final int MAX_REINTENTOS_NUMERO = 3;
@@ -31,15 +32,20 @@ public class CotizacionService {
     }
 
     public CotizacionResponseDTO procesarCotizacion(MuebleInputDTO input) {
-        return calculo.respuesta(calculo.calcular(input, true));
+        CotizacionCalculoService.Resultado resultado = calculo.calcular(input, true);
+        prediccionSesion.guardar(input, resultado);
+        return calculo.respuesta(resultado);
     }
 
     public CotizacionResponseDTO procesarYGuardarCotizacion(MuebleInputDTO input, Integer idCliente,
                                                             AppUserPrincipal principal) {
         Integer idUsuario = principal.getIdUsuario();
+        CotizacionCalculoService.Resultado resultado = prediccionSesion.obtener(input);
         for (int intento = 1; intento <= MAX_REINTENTOS_NUMERO; intento++) {
             try {
-                return comando.guardar(input, idCliente, idUsuario);
+                CotizacionResponseDTO respuesta = comando.guardar(input, idCliente, idUsuario, resultado);
+                prediccionSesion.limpiar();
+                return respuesta;
             } catch (DataIntegrityViolationException e) {
                 if (!esNumeroDuplicado(e) || intento == MAX_REINTENTOS_NUMERO) {
                     throw e;

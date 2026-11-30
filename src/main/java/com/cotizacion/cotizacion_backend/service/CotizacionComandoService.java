@@ -25,20 +25,18 @@ public class CotizacionComandoService {
     @Autowired private ReglasMarkupRepository reglasMarkupRepo;
 
     @Transactional
-    public CotizacionResponseDTO guardar(MuebleInputDTO input, Integer idCliente, Integer idUsuario) {
-        CotizacionCalculoService.Resultado resultado = calculo.calcular(input, false);
-
+    public CotizacionResponseDTO guardar(MuebleInputDTO input, Integer idCliente, Integer idUsuario,
+                                          CotizacionCalculoService.Resultado resultado) {
         CategoriaProducto categoria = resultado.categoria();
         Cerradura cerradura = resultado.cerradura();
         Base base = resultado.base();
         ReglasMarkup regla = resultado.regla();
         PrediccionResponseDTO responseML = resultado.prediccion();
-        // costo_fabricacion y precio_venta_sugerido guardan TOTALES calculados en el servidor:
-        // unitario × cantidad, y unitario × markup × cantidad.
+        // Se guarda el resultado de la única predicción ya mostrada al usuario: el wizard
+        // presenta el costo unitario y el precio sugerido por unidad con ese markup.
         Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
-        BigDecimal costoUnitario = resultado.costoFabricacion();
-        BigDecimal costoFab = total(costoUnitario, cantidadMuebles);
-        BigDecimal precioVentaSugerido = total(resultado.precioVentaSugerido(), cantidadMuebles);
+        BigDecimal costoFab = resultado.costoFabricacion();
+        BigDecimal precioVentaSugerido = resultado.precioVentaSugerido();
         if (costoFab.signum() <= 0 || precioVentaSugerido.signum() <= 0) {
             throw new RuntimeException("El costo y el precio sugerido deben ser mayores a 0");
         }
@@ -97,8 +95,7 @@ public class CotizacionComandoService {
         detalleRepo.save(detalle);
 
         CotizacionResponseDTO respuesta = calculo.respuesta(resultado);
-        // La respuesta sigue devolviendo el unitario: el wizard lo usa para recalcular.
-        respuesta.setCostoFabricacionUnitario(costoUnitario);
+        respuesta.setCostoFabricacionUnitario(costoFab);
         respuesta.setPrecioVentaSugerido(precioVentaSugerido);
         return respuesta;
     }
