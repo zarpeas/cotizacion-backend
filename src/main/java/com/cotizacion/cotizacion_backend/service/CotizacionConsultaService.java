@@ -7,6 +7,7 @@ import com.cotizacion.cotizacion_backend.entity.CotizacionDetalle;
 import com.cotizacion.cotizacion_backend.entity.Color;
 import com.cotizacion.cotizacion_backend.entity.Espesor;
 import com.cotizacion.cotizacion_backend.entity.TipoPuerta;
+import com.cotizacion.cotizacion_backend.entity.Usuario;
 import com.cotizacion.cotizacion_backend.repository.CotizacionDetalleRepository;
 import com.cotizacion.cotizacion_backend.repository.CotizacionRepository;
 import com.cotizacion.cotizacion_backend.repository.ColorRepository;
@@ -32,8 +33,9 @@ public class CotizacionConsultaService {
     @Autowired private TipoPuertaRepository tipoPuertaRepo;
 
     @Transactional(readOnly = true)
-    public Page<CotizacionListadoDTO> listarCotizaciones(String search, String estado, Pageable pageable) {
-        Page<Cotizacion> pageEntidades = cotizacionRepo.buscarConFiltros(search, estado, pageable);
+    public Page<CotizacionListadoDTO> listarCotizaciones(String search, String estado, Pageable pageable,
+                                                         Integer idUsuario) {
+        Page<Cotizacion> pageEntidades = cotizacionRepo.buscarConFiltros(search, estado, idUsuario, pageable);
         return pageEntidades.map(this::mapToDTO);
     }
 
@@ -112,6 +114,15 @@ public class CotizacionConsultaService {
         dto.setClienteNombre(c.getCliente() != null ? c.getCliente().getRazonSocial() : "Cliente Desconocido");
         dto.setEstado(c.getEstado());
         dto.setMotivo("RECHAZADA".equalsIgnoreCase(c.getEstado()) ? c.getObservaciones() : null);
+
+        Usuario usuario = c.getUsuario();
+        if (usuario != null) {
+            dto.setIdUsuario(usuario.getIdUsuario());
+            String nombre = String.join(" ",
+                    usuario.getNombres() == null ? "" : usuario.getNombres().trim(),
+                    usuario.getApellidos() == null ? "" : usuario.getApellidos().trim()).trim();
+            dto.setUsuarioNombre(nombre.isEmpty() ? usuario.getUsername() : nombre);
+        }
 
         List<CotizacionDetalle> detalles = detalleRepo.findByCotizacion_IdCotizacion(c.getIdCotizacion());
 

@@ -1,6 +1,7 @@
 package com.cotizacion.cotizacion_backend.controller;
 
 import com.cotizacion.cotizacion_backend.dto.*;
+import com.cotizacion.cotizacion_backend.security.AppUserPrincipal;
 import com.cotizacion.cotizacion_backend.service.CotizacionService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -31,27 +33,32 @@ public class CotizacionController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String estado,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "6") int size) {
+            @RequestParam(defaultValue = "6") int size,
+            @AuthenticationPrincipal AppUserPrincipal principal) {
 
         Pageable pageable = PageRequest.of(page, size);
-        Page<CotizacionListadoDTO> result = cotizacionService.listarCotizaciones(search, estado, pageable);
+        Page<CotizacionListadoDTO> result =
+                cotizacionService.listarCotizaciones(search, estado, pageable, principal);
         return ResponseEntity.ok(result);
     }
 
 
     @GetMapping("/{id}")
-    public ResponseEntity<CotizacionDetalleDTO> obtenerCotizacion(@PathVariable Integer id) {
-        return ResponseEntity.ok(cotizacionService.obtenerCotizacionDetalle(id));
+    public ResponseEntity<CotizacionDetalleDTO> obtenerCotizacion(
+            @PathVariable Integer id,
+            @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(cotizacionService.obtenerCotizacionDetalle(id, principal));
     }
 
 
     @PostMapping("/confirmar")
     public ResponseEntity<CotizacionResponseDTO> confirmarCotizacion(
-            @RequestBody MuebleInputDTO input,
+            @Valid @RequestBody MuebleInputDTO input,
             @RequestParam Integer idCliente,
-            @RequestParam Integer idUsuario) {
+            @AuthenticationPrincipal AppUserPrincipal principal) {
 
-        CotizacionResponseDTO response = cotizacionService.procesarYGuardarCotizacion(input, idCliente, idUsuario);
+        CotizacionResponseDTO response =
+                cotizacionService.procesarYGuardarCotizacion(input, idCliente, principal);
         return ResponseEntity.ok(response);
     }
 
@@ -59,29 +66,32 @@ public class CotizacionController {
     @PutMapping("/{id}")
     public ResponseEntity<CotizacionResponseDTO> actualizarCotizacion(
             @PathVariable Integer id,
-            @RequestBody MuebleInputDTO input) {
-        return ResponseEntity.ok(cotizacionService.actualizarCotizacion(id, input));
+            @Valid @RequestBody MuebleInputDTO input,
+            @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(cotizacionService.actualizarCotizacion(id, input, principal));
     }
 
 
     @PatchMapping("/{id}/cancelar")
     public ResponseEntity<Void> cancelarCotizacion(
             @PathVariable Integer id,
-            @RequestBody(required = false) Map<String, String> body) {
+            @RequestBody(required = false) Map<String, String> body,
+            @AuthenticationPrincipal AppUserPrincipal principal) {
 
         String motivo = (body != null && body.containsKey("motivo"))
                 ? body.get("motivo")
                 : "Cancelada por el usuario";
 
-        cotizacionService.cancelarCotizacion(id, motivo);
+        cotizacionService.cancelarCotizacion(id, motivo, principal);
         return ResponseEntity.ok().build();
     }
 
     @PatchMapping("/{id}/reestimar")
     public ResponseEntity<CotizacionDetalleDTO> reestimarCotizacion(
             @PathVariable Integer id,
-            @Valid @RequestBody CotizacionReestimacionDTO input) {
-        return ResponseEntity.ok(cotizacionService.reestimarCotizacion(id, input));
+            @Valid @RequestBody CotizacionReestimacionDTO input,
+            @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(cotizacionService.reestimarCotizacion(id, input, principal));
     }
 
     @PatchMapping("/{id}/aceptar")

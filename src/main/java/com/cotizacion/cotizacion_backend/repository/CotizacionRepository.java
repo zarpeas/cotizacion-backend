@@ -38,6 +38,8 @@ public interface CotizacionRepository extends JpaRepository<Cotizacion, Integer>
             "WHERE numero_cotizacion LIKE CONCAT(:prefijo, '-%')", nativeQuery = true)
     Number findMaxCorrelativoPorPrefijo(@Param("prefijo") String prefijo);
 
+    boolean existsByIdCotizacionAndUsuario_IdUsuario(Integer idCotizacion, Integer idUsuario);
+
     // ESTA ES LA CONSULTA QUE USAREMOS PARA EL LISTADO CON FILTROS
     @Query(value = "SELECT DISTINCT c FROM Cotizacion c " +
             "LEFT JOIN c.cliente cli " +
@@ -45,15 +47,18 @@ public interface CotizacionRepository extends JpaRepository<Cotizacion, Integer>
             "LOWER(c.numeroCotizacion) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
             "LOWER(cli.razonSocial) LIKE LOWER(CONCAT('%', :search, '%'))) " +
             "AND (:estado IS NULL OR :estado = '' OR c.estado = :estado) " +
+            "AND (:idUsuario IS NULL OR c.usuario.idUsuario = :idUsuario) " +
             "ORDER BY c.fechaCotizacion DESC",
             countQuery = "SELECT COUNT(DISTINCT c) FROM Cotizacion c " +
                     "LEFT JOIN c.cliente cli " +
                     "WHERE (:search IS NULL OR :search = '' OR " +
                     "LOWER(c.numeroCotizacion) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
                     "LOWER(cli.razonSocial) LIKE LOWER(CONCAT('%', :search, '%'))) " +
-                    "AND (:estado IS NULL OR :estado = '' OR c.estado = :estado)")
+                    "AND (:estado IS NULL OR :estado = '' OR c.estado = :estado) " +
+                    "AND (:idUsuario IS NULL OR c.usuario.idUsuario = :idUsuario)")
     Page<Cotizacion> buscarConFiltros(@Param("search") String search,
                                       @Param("estado") String estado,
+                                      @Param("idUsuario") Integer idUsuario,
                                       Pageable pageable);
 
     // 1. Conteo por estado

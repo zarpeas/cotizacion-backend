@@ -1,5 +1,6 @@
 package com.cotizacion.cotizacion_backend.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -20,9 +21,10 @@ public class MuebleInputDTO {
     @NotNull private Double ancho;
     @NotNull private Double fondo;
 
-    // Valores ya calculados y mostrados en el frontend; se guardan tal cual al confirmar.
-    private BigDecimal costoFabricacionUnitario;
-    private BigDecimal precioVentaSugerido;
+    // Kept only for backwards compatibility with older clients; never deserialized or persisted.
+    @JsonIgnore private BigDecimal costoFabricacionUnitario;
+    @JsonIgnore private BigDecimal costoFabricacionTotal;
+    @JsonIgnore private BigDecimal precioVentaSugerido;
 
     // Cantidades y Características
     private Integer cantidad;

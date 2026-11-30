@@ -33,20 +33,17 @@ public class CotizacionComandoService {
         Base base = resultado.base();
         ReglasMarkup regla = resultado.regla();
         PrediccionResponseDTO responseML = resultado.prediccion();
-        // Si el wizard ya calculó y mostró los montos, se guardan esos valores
-        // exactos en vez de los que devuelve un segundo llamado al ML.
-        BigDecimal costoFab = input.getCostoFabricacionUnitario() != null
-                ? input.getCostoFabricacionUnitario().setScale(0, RoundingMode.HALF_UP)
-                : resultado.costoFabricacion();
-        BigDecimal precioVentaSugerido = input.getPrecioVentaSugerido() != null
-                ? input.getPrecioVentaSugerido().setScale(0, RoundingMode.HALF_UP)
-                : resultado.precioVentaSugerido();
+        // costo_fabricacion y precio_venta_sugerido guardan TOTALES calculados en el servidor:
+        // unitario × cantidad, y unitario × markup × cantidad.
+        Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
+        BigDecimal costoUnitario = resultado.costoFabricacion();
+        BigDecimal costoFab = total(costoUnitario, cantidadMuebles);
+        BigDecimal precioVentaSugerido = total(resultado.precioVentaSugerido(), cantidadMuebles);
         if (costoFab.signum() <= 0 || precioVentaSugerido.signum() <= 0) {
             throw new RuntimeException("El costo y el precio sugerido deben ser mayores a 0");
         }
         Integer nPuertas = resultado.nPuertas();
         Integer nCuerpos = resultado.nCuerpos();
-        Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
 
         Cliente cliente = clienteRepo.findById(idCliente.longValue()).orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
         Usuario usuario = usuarioRepo.findById(idUsuario.longValue()).orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
@@ -100,7 +97,8 @@ public class CotizacionComandoService {
         detalleRepo.save(detalle);
 
         CotizacionResponseDTO respuesta = calculo.respuesta(resultado);
-        respuesta.setCostoFabricacionUnitario(costoFab);
+        // La respuesta sigue devolviendo el unitario: el wizard lo usa para recalcular.
+        respuesta.setCostoFabricacionUnitario(costoUnitario);
         respuesta.setPrecioVentaSugerido(precioVentaSugerido);
         return respuesta;
     }
@@ -122,11 +120,11 @@ public class CotizacionComandoService {
         Base base = resultado.base();
         ReglasMarkup regla = resultado.regla();
         PrediccionResponseDTO responseML = resultado.prediccion();
-        BigDecimal costoFab = resultado.costoFabricacion();
-        BigDecimal precioVentaSugerido = resultado.precioVentaSugerido();
+        Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
+        BigDecimal costoFab = total(resultado.costoFabricacion(), cantidadMuebles);
+        BigDecimal precioVentaSugerido = total(resultado.precioVentaSugerido(), cantidadMuebles);
         Integer nPuertas = resultado.nPuertas();
         Integer nCuerpos = resultado.nCuerpos();
-        Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
 
         detalle.setCategoriaProducto(categoria);
         String familiaAGuardar = (input.getCodigoFamilia() != null && !input.getCodigoFamilia().trim().isEmpty())
@@ -233,6 +231,12 @@ public class CotizacionComandoService {
         cotizacion.setObservaciones("Aprobada por el asesor comercial.");
 
         cotizacionRepo.save(cotizacion);
+    }
+
+    /** Total en pesos enteros a partir del valor unitario y la cantidad. */
+    private BigDecimal total(BigDecimal unitario, Integer cantidad) {
+        return unitario.multiply(BigDecimal.valueOf(cantidad))
+                .setScale(0, RoundingMode.HALF_UP);
     }
 
     /** Siguiente número libre del año, basado en el mayor ya registrado. */
