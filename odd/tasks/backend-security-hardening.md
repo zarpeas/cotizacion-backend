@@ -18,7 +18,7 @@ S5. Verification: backend `.\mvnw test`; frontend `npx ng test --watch=false`; d
 
 T1 — S1,S3,S4 — backend authentication/authorization layer (pom, SecurityConfig, principal, UserDetailsService, AuthController, CORS) — route: inline — risk: item 2 (security) — commit: 4c819942e1a18a018ee8052537b1e3185d8d7329 — checks: `.\mvnw test` BUILD SUCCESS (6 tests) — native review: unavailable (reviewer transport provider_failed twice; lineage review-ff9039f4b831d9f6).
 T2 — S1,S4 — backend identity/ownership and server-side pricing (controllers, facade, services, repository query, DTO validation, tests) — route: inline — risk: item 2 (security) — checks: `.\mvnw test` BUILD SUCCESS (12 tests) — commit: 252ab74cf4466b9dfbf29f2c22175f34f16e94d4.
-T3 — S1 — backend configuration hygiene (properties, exception handling, ML error messages, env-only DB credentials, hermetic test config) — route: inline — risk: item 5 (environment) — checks: `.\mvnw test` BUILD SUCCESS (14 tests) — commit: pending.
+T3 — S1 — backend configuration hygiene (properties, exception handling, ML error messages, env-only DB credentials, hermetic test config) — route: inline — risk: item 5 (environment) — checks: `.\mvnw test` BUILD SUCCESS (14 tests) — commit: 5a853e742605b33972fdbb3a637504101a3278b7.
 T4 — S3 — frontend session integration (credential/CSRF interceptor, login/logout through AuthService, stop sending identity params and client prices) — route: inline — risk: item 3 (shared HTTP behavior) — commit: pending.
 
 ## Log
