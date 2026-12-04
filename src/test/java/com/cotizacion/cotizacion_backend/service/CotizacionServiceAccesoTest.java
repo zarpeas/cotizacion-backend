@@ -1,5 +1,7 @@
 package com.cotizacion.cotizacion_backend.service;
 
+import com.cotizacion.cotizacion_backend.dto.CotizacionDetalleDTO;
+import com.cotizacion.cotizacion_backend.dto.CotizacionReestimacionDTO;
 import com.cotizacion.cotizacion_backend.dto.CotizacionResponseDTO;
 import com.cotizacion.cotizacion_backend.dto.MuebleInputDTO;
 import com.cotizacion.cotizacion_backend.entity.ReglasMarkup;
@@ -21,7 +23,6 @@ import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -88,41 +89,91 @@ class CotizacionServiceAccesoTest {
     }
 
     @Test
-    void bloqueaLaActualizacionDeUnaCotizacionAjena() {
+    void elAsesorPuedeActualizarUnaCotizacionDeOtroAsesor() {
         MuebleInputDTO input = new MuebleInputDTO();
-        when(cotizacionRepo.existsByIdCotizacionAndUsuario_IdUsuario(9, 42)).thenReturn(false);
+        CotizacionResponseDTO esperada = CotizacionResponseDTO.builder().build();
+        when(cotizacionRepo.existsById(9)).thenReturn(true);
+        when(comando.actualizar(9, input, 42)).thenReturn(esperada);
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> service.actualizarCotizacion(9, input, principal(42, "ASESOR")));
+        assertEquals(esperada, service.actualizarCotizacion(9, input, principal(42, "ASESOR")));
 
-        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
-        verifyNoInteractions(comando);
+        verify(comando).actualizar(9, input, 42);
     }
 
     @Test
-    void elAdminPuedeActualizarCualquierCotizacion() {
+    void elAsesorPuedeVerElDetalleDeUnaCotizacionDeOtroAsesor() {
+        CotizacionDetalleDTO esperada = CotizacionDetalleDTO.builder().build();
+        when(cotizacionRepo.existsById(9)).thenReturn(true);
+        when(consulta.obtenerCotizacionDetalle(9)).thenReturn(esperada);
+
+        assertEquals(esperada, service.obtenerCotizacionDetalle(9, principal(42, "ASESOR")));
+
+        verify(consulta).obtenerCotizacionDetalle(9);
+    }
+
+    @Test
+    void unaCotizacionInexistenteSeInformaComo404() {
+        when(cotizacionRepo.existsById(404)).thenReturn(false);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.obtenerCotizacionDetalle(404, principal(42, "ASESOR")));
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        verifyNoInteractions(consulta);
+    }
+
+    @Test
+    void elAsesorPuedeCancelarUnaCotizacionDeOtroAsesor() {
+        when(cotizacionRepo.existsById(9)).thenReturn(true);
+
+        service.cancelarCotizacion(9, "cliente desistió", principal(42, "ASESOR"));
+
+        verify(comando).cancelar(9, "cliente desistió", 42);
+    }
+
+    @Test
+    void aceptarRegistraAlUsuarioQueAcepta() {
+        service.aceptarCotizacion(9, principal(42, "ASESOR"));
+
+        verify(comando).aceptar(9, 42);
+    }
+
+    @Test
+    void elAsesorPuedeReestimarUnaCotizacionDeOtroAsesor() {
+        CotizacionReestimacionDTO input = new CotizacionReestimacionDTO();
+        CotizacionDetalleDTO esperada = CotizacionDetalleDTO.builder().build();
+        when(cotizacionRepo.existsById(9)).thenReturn(true);
+        when(comando.reestimar(9, input, 42)).thenReturn(esperada);
+
+        assertEquals(esperada, service.reestimarCotizacion(9, input, principal(42, "ASESOR")));
+
+        verify(comando).reestimar(9, input, 42);
+    }
+
+    @Test
+    void elAdminTambienPuedeActualizarCualquierCotizacion() {
         MuebleInputDTO input = new MuebleInputDTO();
         CotizacionResponseDTO esperada = CotizacionResponseDTO.builder().build();
-        when(comando.actualizar(9, input)).thenReturn(esperada);
+        when(cotizacionRepo.existsById(9)).thenReturn(true);
+        when(comando.actualizar(9, input, 1)).thenReturn(esperada);
 
         assertEquals(esperada, service.actualizarCotizacion(9, input, principal(1, "ADMIN")));
 
-        verify(cotizacionRepo, never()).existsByIdCotizacionAndUsuario_IdUsuario(any(), any());
-        verify(comando).actualizar(9, input);
+        verify(comando).actualizar(9, input, 1);
     }
 
     @Test
-    void elListadoDelAsesorSeFiltraPorSuUsuario() {
+    void elListadoMuestraLasCotizacionesDeTodosLosAsesores() {
         Pageable pageable = PageRequest.of(0, 6);
-        when(consulta.listarCotizaciones(null, null, pageable, 42)).thenReturn(Page.empty());
+        when(consulta.listarCotizaciones(null, null, pageable, null)).thenReturn(Page.empty());
 
         service.listarCotizaciones(null, null, pageable, principal(42, "ASESOR"));
 
-        verify(consulta).listarCotizaciones(null, null, pageable, 42);
+        verify(consulta).listarCotizaciones(null, null, pageable, null);
     }
 
     @Test
-    void elListadoDelAdminNoSeFiltraPorUsuario() {
+    void elListadoDelAdminTampocoSeFiltraPorUsuario() {
         Pageable pageable = PageRequest.of(0, 6);
         when(consulta.listarCotizaciones(null, null, pageable, null)).thenReturn(Page.empty());
 

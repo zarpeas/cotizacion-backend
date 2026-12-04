@@ -3,7 +3,9 @@ package com.cotizacion.cotizacion_backend.service;
 import com.cotizacion.cotizacion_backend.dto.ClienteRequest;
 import com.cotizacion.cotizacion_backend.dto.ClienteResponse;
 import com.cotizacion.cotizacion_backend.entity.Cliente;
+import com.cotizacion.cotizacion_backend.exception.ReglaNegocioException;
 import com.cotizacion.cotizacion_backend.repository.ClienteRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -33,24 +35,24 @@ public class ClienteService {
 
     public ClienteResponse obtener(Long id) {
         Cliente c = clienteRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cliente no encontrado"));
         return toResponse(c);
     }
 
     public void eliminar(Long id) {
         Cliente c = clienteRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cliente no encontrado"));
 
         c.setEstado(false);
         clienteRepository.save(c);
     }
     public ClienteResponse crear(ClienteRequest req) {
         if (req.getRazonSocial() == null || req.getRazonSocial().isBlank()) {
-            throw new RuntimeException("La razón social es obligatoria");
+            throw new ReglaNegocioException("La razón social es obligatoria");
         }
         if (req.getRut() != null && !req.getRut().isBlank()
                 && clienteRepository.existsByRut(req.getRut())) {
-            throw new RuntimeException("Ya existe un cliente con ese documento RUT");
+            throw new ReglaNegocioException(HttpStatus.CONFLICT, "Ya existe un cliente con ese documento RUT");
         }
 
         Cliente c = new Cliente();
@@ -68,11 +70,11 @@ public class ClienteService {
 
     public ClienteResponse actualizar(Long id, ClienteRequest req) {
         Cliente c = clienteRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cliente no encontrado"));
 
         if (req.getRut() != null && !req.getRut().isBlank()
                 && clienteRepository.existsByRutAndIdClienteNot(req.getRut(), id)) {
-            throw new RuntimeException("Ya existe otro cliente con ese documento RUT");
+            throw new ReglaNegocioException(HttpStatus.CONFLICT, "Ya existe otro cliente con ese documento RUT");
         }
 
         c.setRazonSocial(req.getRazonSocial());

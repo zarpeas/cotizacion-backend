@@ -2,17 +2,21 @@ package com.cotizacion.cotizacion_backend.service;
 
 import com.cotizacion.cotizacion_backend.dto.*;
 import com.cotizacion.cotizacion_backend.entity.*;
+import com.cotizacion.cotizacion_backend.entity.HistorialEstadosCotizacion.EstadoCotizacion;
+import com.cotizacion.cotizacion_backend.exception.ReglaNegocioException;
 import com.cotizacion.cotizacion_backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Escrituras de cotizaciones: guardar, actualizar, reestimar, cancelar y aceptar. */
+
 @Service
 public class CotizacionComandoService {
 
@@ -22,6 +26,7 @@ public class CotizacionComandoService {
     @Autowired private CotizacionDetalleRepository detalleRepo;
     @Autowired private ClienteRepository clienteRepo;
     @Autowired private UsuarioRepository usuarioRepo;
+    @Autowired private HistorialEstadosCotizacionRepository historialRepo;
     @Autowired private ReglasMarkupRepository reglasMarkupRepo;
 
     @Transactional
@@ -32,19 +37,18 @@ public class CotizacionComandoService {
         Base base = resultado.base();
         ReglasMarkup regla = resultado.regla();
         PrediccionResponseDTO responseML = resultado.prediccion();
-        // Se guarda el resultado de la única predicción ya mostrada al usuario: el wizard
-        // presenta el costo unitario y el precio sugerido por unidad con ese markup.
         Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
-        BigDecimal costoFab = resultado.costoFabricacion();
+        BigDecimal costoUnitario = resultado.costoFabricacion();
+        // El precio sugerido es unitario × markup; la cantidad no lo multiplica.
         BigDecimal precioVentaSugerido = resultado.precioVentaSugerido();
-        if (costoFab.signum() <= 0 || precioVentaSugerido.signum() <= 0) {
-            throw new RuntimeException("El costo y el precio sugerido deben ser mayores a 0");
+        if (costoUnitario.signum() <= 0 || resultado.precioVentaSugerido().signum() <= 0) {
+            throw new ReglaNegocioException("El costo y el precio sugerido deben ser mayores que cero");
         }
         Integer nPuertas = resultado.nPuertas();
         Integer nCuerpos = resultado.nCuerpos();
 
-        Cliente cliente = clienteRepo.findById(idCliente.longValue()).orElseThrow(() -> new RuntimeException("Cliente no encontrado"));
-        Usuario usuario = usuarioRepo.findById(idUsuario.longValue()).orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        Cliente cliente = clienteRepo.findById(idCliente.longValue()).orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cliente no encontrado"));
+        Usuario usuario = usuarioRepo.findById(idUsuario.longValue()).orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
 
         Cotizacion cotizacion = new Cotizacion();
         cotizacion.setCliente(cliente);
@@ -78,7 +82,7 @@ public class CotizacionComandoService {
 
         detalle.setCantidadBandejas(input.getCantidadBandejas());
         detalle.setTechoInclinado(input.getTechoInclinado() != null && input.getTechoInclinado());
-        detalle.setCostoFabricacion(costoFab);
+        detalle.setCostoFabricacionUni(costoUnitario);
         detalle.setConfianzaMl(responseML.getMapeEsperadoPct());
         detalle.setErrorPromedioMape(responseML.getMapeMedianaPct());
         detalle.setVersionModeloMl(responseML.getModelo());
@@ -95,19 +99,19 @@ public class CotizacionComandoService {
         detalleRepo.save(detalle);
 
         CotizacionResponseDTO respuesta = calculo.respuesta(resultado);
-        respuesta.setCostoFabricacionUnitario(costoFab);
+        respuesta.setCostoFabricacionUnitario(costoUnitario);
         respuesta.setPrecioVentaSugerido(precioVentaSugerido);
         return respuesta;
     }
 
     @Transactional
-    public CotizacionResponseDTO actualizar(Integer idCotizacion, MuebleInputDTO input) {
+    public CotizacionResponseDTO actualizar(Integer idCotizacion, MuebleInputDTO input, Integer idUsuario) {
         Cotizacion cotizacion = cotizacionRepo.findById(idCotizacion)
-                .orElseThrow(() -> new RuntimeException("Cotización no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cotización no encontrada"));
 
         List<CotizacionDetalle> detalles = detalleRepo.findByCotizacion_IdCotizacion(idCotizacion);
         if (detalles.isEmpty()) {
-            throw new RuntimeException("La cotización no tiene detalles para actualizar");
+            throw new ReglaNegocioException("La cotización no tiene productos que se puedan actualizar");
         }
         CotizacionDetalle detalle = detalles.get(0);
 
@@ -118,7 +122,9 @@ public class CotizacionComandoService {
         ReglasMarkup regla = resultado.regla();
         PrediccionResponseDTO responseML = resultado.prediccion();
         Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
-        BigDecimal costoFab = resultado.costoFabricacion();
+        BigDecimal costoUnitario = resultado.costoFabricacion();
+        BigDecimal costoTotal = total(costoUnitario, cantidadMuebles);
+        // El precio sugerido es unitario × markup; la cantidad no lo multiplica.
         BigDecimal precioVentaSugerido = resultado.precioVentaSugerido();
         Integer nPuertas = resultado.nPuertas();
         Integer nCuerpos = resultado.nCuerpos();
@@ -144,7 +150,8 @@ public class CotizacionComandoService {
         detalle.setCantidadBandejas(input.getCantidadBandejas());
         detalle.setTechoInclinado(input.getTechoInclinado() != null && input.getTechoInclinado());
 
-        detalle.setCostoFabricacion(costoFab);
+        detalle.setCostoFabricacionUni(costoUnitario);
+        detalle.setCostoFabricacion(costoTotal);
         detalle.setConfianzaMl(responseML.getMapeEsperadoPct());
         detalle.setErrorPromedioMape(responseML.getMapeMedianaPct());
         detalle.setVersionModeloMl(responseML.getModelo());
@@ -155,28 +162,26 @@ public class CotizacionComandoService {
         detalle.setDescuentoSugeridoMin(regla.getDescuentoMinPct());
         detalle.setDescuentoSugeridoMax(regla.getDescuentoMaxPct());
 
+        registrarCambio(cotizacion, cotizacion.getEstado(), aEstado(cotizacion.getEstado()), idUsuario);
         detalleRepo.save(detalle);
 
-        return calculo.respuesta(resultado);
+        CotizacionResponseDTO respuesta = calculo.respuesta(resultado);
+        respuesta.setPrecioVentaSugerido(precioVentaSugerido);
+        return respuesta;
     }
 
-    /**
-     * Reestima manualmente el costo de fabricación de una cotización pendiente.
-     * El precio sugerido se recalcula con la regla de markup ya configurada y
-     * la confianza del modelo pasa a 0% porque el valor ya no proviene del ML.
-     */
     @Transactional
-    public CotizacionDetalleDTO reestimar(Integer id, CotizacionReestimacionDTO input) {
+    public CotizacionDetalleDTO reestimar(Integer id, CotizacionReestimacionDTO input, Integer idUsuario) {
         Cotizacion cotizacion = cotizacionRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cotización no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cotización no encontrada"));
 
         if (!"Pendiente".equalsIgnoreCase(cotizacion.getEstado())) {
-            throw new RuntimeException("Solo se puede reestimar una cotización en estado pendiente");
+            throw new ReglaNegocioException(HttpStatus.CONFLICT, "Solo se puede reestimar una cotización en estado pendiente");
         }
 
         List<CotizacionDetalle> detalles = detalleRepo.findByCotizacion_IdCotizacion(id);
         if (detalles.isEmpty()) {
-            throw new RuntimeException("La cotización no tiene detalles para reestimar");
+            throw new ReglaNegocioException("La cotización no tiene productos que se puedan reestimar");
         }
         CotizacionDetalle detalle = detalles.get(0);
 
@@ -189,29 +194,42 @@ public class CotizacionComandoService {
             }
         }
         if (markup == null || markup.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException("No existe una regla de markup válida para esta cotización");
+            throw new ReglaNegocioException("No hay una regla de precio configurada para esta cotización. Contacta al administrador");
         }
 
         BigDecimal costo = input.getCostoFabricacion();
         if (costo == null || costo.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException("El costo de fabricación debe ser mayor a 0");
+            throw new ReglaNegocioException("El costo de fabricación debe ser mayor que cero");
         }
 
-        BigDecimal precioSugerido = costo.multiply(markup).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal costoUnitario = costo.setScale(0, RoundingMode.HALF_UP);
+        // El precio sugerido es unitario × markup; la cantidad no lo multiplica.
+        BigDecimal precioSugerido = costoUnitario.multiply(markup).setScale(0, RoundingMode.HALF_UP);
 
-        detalle.setCostoFabricacion(costo.setScale(0, RoundingMode.HALF_UP));
+        // El monto editado es unitario: reemplaza costo_fabricacion y deja
+        // costo_fabricacion_uni con el estimado ML original como histórico.
+        detalle.setCostoFabricacion(costoUnitario);
         detalle.setMarkupAplicado(markup);
         detalle.setPrecioVentaSugerido(precioSugerido);
         detalle.setConfianzaMl(BigDecimal.ZERO);
+
+        registrarCambio(cotizacion, cotizacion.getEstado(), aEstado(cotizacion.getEstado()), idUsuario);
         detalleRepo.save(detalle);
 
         return consulta.obtenerCotizacionDetalle(id);
     }
 
     @Transactional
-    public void cancelar(Integer id, String motivo) {
+    public void cancelar(Integer id, String motivo, Integer idUsuario) {
         Cotizacion cotizacion = cotizacionRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cotización no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cotización no encontrada"));
+
+        if (!"Pendiente".equalsIgnoreCase(cotizacion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Solo se puede rechazar una cotización en estado pendiente");
+        }
+
+        registrarCambio(cotizacion, cotizacion.getEstado(), EstadoCotizacion.Cancelada, idUsuario);
 
         cotizacion.setEstado("RECHAZADA");
         cotizacion.setObservaciones(motivo);
@@ -220,9 +238,11 @@ public class CotizacionComandoService {
     }
 
     @Transactional
-    public void aceptar(Integer id) {
+    public void aceptar(Integer id, Integer idUsuario) {
         Cotizacion cotizacion = cotizacionRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cotización no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cotización no encontrada"));
+
+        registrarCambio(cotizacion, cotizacion.getEstado(), EstadoCotizacion.Aceptada, idUsuario);
 
         cotizacion.setEstado("APROBADO");
         cotizacion.setObservaciones("Aprobada por el asesor comercial.");
@@ -230,7 +250,41 @@ public class CotizacionComandoService {
         cotizacionRepo.save(cotizacion);
     }
 
-    /** Siguiente número libre del año, basado en el mayor ya registrado. */
+    private void registrarCambio(Cotizacion cotizacion, String estadoAnterior,
+                                 EstadoCotizacion estadoNuevo, Integer idUsuario) {
+        Usuario usuario = usuarioRepo.findById(idUsuario.longValue())
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        cotizacion.setUsuario(usuario);
+
+        if (estadoNuevo == null) {
+            return;
+        }
+
+        historialRepo.save(HistorialEstadosCotizacion.builder()
+                .cotizacion(cotizacion)
+                .estadoAnterior(aEstado(estadoAnterior))
+                .estadoNuevo(estadoNuevo)
+                .usuario(usuario)
+                .build());
+    }
+
+    private EstadoCotizacion aEstado(String estado) {
+        if (estado == null) {
+            return null;
+        }
+        return switch (estado.trim().toUpperCase()) {
+            case "PENDIENTE" -> EstadoCotizacion.Pendiente;
+            case "APROBADO", "ACEPTADA", "ACEPTADO" -> EstadoCotizacion.Aceptada;
+            case "RECHAZADA", "CANCELADA", "CANCELADO" -> EstadoCotizacion.Cancelada;
+            default -> null;
+        };
+    }
+
+    private BigDecimal total(BigDecimal unitario, Integer cantidad) {
+        int unidades = (cantidad == null || cantidad < 0) ? 1 : cantidad;
+        return unitario.multiply(BigDecimal.valueOf(unidades)).setScale(0, RoundingMode.HALF_UP);
+    }
+
     private String generarNumeroCotizacion() {
         String prefijo = String.format("COT-%d", LocalDateTime.now().getYear());
         long correlativo = cotizacionRepo.findMaxCorrelativoPorPrefijo(prefijo).longValue() + 1;

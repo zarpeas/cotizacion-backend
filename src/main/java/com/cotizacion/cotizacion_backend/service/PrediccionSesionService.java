@@ -8,7 +8,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Objects;
 
-/** Keeps the single ML prediction in the session so confirmation reuses the values shown to the user. */
 @Service
 public class PrediccionSesionService {
 

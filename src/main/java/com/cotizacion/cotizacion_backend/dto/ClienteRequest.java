@@ -10,7 +10,7 @@ public class ClienteRequest {
     private String comuna;
     private Boolean estado;
 
-    // Getters y Setters
+
     public String getRazonSocial() { return razonSocial; }
     public void setRazonSocial(String razonSocial) { this.razonSocial = razonSocial; }
 

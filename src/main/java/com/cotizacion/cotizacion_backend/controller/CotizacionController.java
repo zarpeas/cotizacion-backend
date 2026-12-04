@@ -95,8 +95,9 @@ public class CotizacionController {
     }
 
     @PatchMapping("/{id}/aceptar")
-    public ResponseEntity<Void> aceptarCotizacion(@PathVariable Integer id) {
-        cotizacionService.aceptarCotizacion(id);
+    public ResponseEntity<Void> aceptarCotizacion(@PathVariable Integer id,
+                                                  @AuthenticationPrincipal AppUserPrincipal principal) {
+        cotizacionService.aceptarCotizacion(id, principal);
         return ResponseEntity.ok().build();
     }
 }

@@ -73,11 +73,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/auth/csrf").permitAll()
                         .requestMatchers("/api/usuarios", "/api/usuarios/**").hasRole("ADMIN")
                         .requestMatchers("/api/reportes", "/api/reportes/**").hasRole("ADMIN")
-                        .requestMatchers("/api/dashboard", "/api/dashboard/**").hasRole("ADMIN")
+                        .requestMatchers("/api/dashboard", "/api/dashboard/**").hasAnyRole("ADMIN", "ASESOR")
                         .requestMatchers(HttpMethod.POST, "/api/clientes", "/api/clientes/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/clientes/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/clientes/*").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/cotizacion/*/aceptar").hasRole("ADMIN")
+                        // El asesor acepta cotizaciones desde el detalle (el servicio registra
+                        // "Aprobada por el asesor comercial") y ambos roles comparten la cartera.
+                        .requestMatchers(HttpMethod.PATCH, "/api/cotizacion/*/aceptar").hasAnyRole("ADMIN", "ASESOR")
                         .anyRequest().authenticated());
 
         return http.build();

@@ -29,16 +29,29 @@ public interface CotizacionRepository extends JpaRepository<Cotizacion, Integer>
 
     List<Cotizacion> findTop5ByOrderByIdCotizacionDesc();
 
-    /**
-     * Correlativo máximo del año en curso. Se usa en vez de count()+1 porque
-     * los borrados dejan huecos y el conteo puede colisionar con un número existente.
-     */
+    // Variantes acotadas al usuario: el asesor solo puede ver sus propias cotizaciones.
+    long countByUsuario_IdUsuario(Integer idUsuario);
+
+    @Query(value = "SELECT COUNT(*) FROM cotizacion WHERE id_usuario = :idUsuario AND MONTH(fecha_cotizacion) = MONTH(CURDATE()) AND YEAR(fecha_cotizacion) = YEAR(CURDATE())", nativeQuery = true)
+    Long countCotizacionesMesActualPorUsuario(@Param("idUsuario") Integer idUsuario);
+
+    @Query(value = "SELECT DATE_FORMAT(fecha_cotizacion, '%b') as mes, " +
+            "COUNT(id_cotizacion) as total, " +
+            "SUM(CASE WHEN UPPER(estado) IN ('APROBADO', 'ACEPTADA') THEN 1 ELSE 0 END) as aceptadas " +
+            "FROM cotizacion " +
+            "WHERE fecha_cotizacion >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH) " +
+            "AND id_usuario = :idUsuario " +
+            "GROUP BY MONTH(fecha_cotizacion), DATE_FORMAT(fecha_cotizacion, '%b') " +
+            "ORDER BY MONTH(fecha_cotizacion)", nativeQuery = true)
+    List<Object[]> getEvolucionUltimos6MesesPorUsuario(@Param("idUsuario") Integer idUsuario);
+
+    List<Cotizacion> findTop5ByUsuario_IdUsuarioOrderByIdCotizacionDesc(Integer idUsuario);
+
+
     @Query(value = "SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(numero_cotizacion, '-', -1) AS UNSIGNED)), 0) " +
             "FROM cotizacion " +
             "WHERE numero_cotizacion LIKE CONCAT(:prefijo, '-%')", nativeQuery = true)
     Number findMaxCorrelativoPorPrefijo(@Param("prefijo") String prefijo);
-
-    boolean existsByIdCotizacionAndUsuario_IdUsuario(Integer idCotizacion, Integer idUsuario);
 
     // ESTA ES LA CONSULTA QUE USAREMOS PARA EL LISTADO CON FILTROS
     @Query(value = "SELECT DISTINCT c FROM Cotizacion c " +
@@ -80,7 +93,7 @@ public interface CotizacionRepository extends JpaRepository<Cotizacion, Integer>
                                      @Param("familia") String familia,
                                      @Param("fechaInicio") LocalDateTime fechaInicio);
 
-    // 3. Motivos de rechazo más frecuentes
+    // 3. Motivos de rechazo más frecuentes (sin truncar: la lista de motivos es cerrada)
     @Query(value = "SELECT c.observaciones as motivo, COUNT(*) as cantidad " +
             "FROM cotizacion c " +
             "WHERE c.fecha_cotizacion >= :fechaInicio " +
@@ -93,7 +106,7 @@ public interface CotizacionRepository extends JpaRepository<Cotizacion, Integer>
             "AND c.observaciones != '' " +
             "AND c.observaciones NOT LIKE '%Aceptada por el asesor%' " +
             "GROUP BY c.observaciones " +
-            "ORDER BY cantidad DESC LIMIT 5", nativeQuery = true)
+            "ORDER BY cantidad DESC", nativeQuery = true)
     List<Object[]> getMotivosRechazo(@Param("estado") String estado,
                                      @Param("familia") String familia,
                                      @Param("fechaInicio") LocalDateTime fechaInicio);

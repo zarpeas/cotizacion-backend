@@ -2,11 +2,13 @@ package com.cotizacion.cotizacion_backend.service;
 
 import com.cotizacion.cotizacion_backend.dto.PrediccionRequestDTO;
 import com.cotizacion.cotizacion_backend.dto.PrediccionResponseDTO;
+import com.cotizacion.cotizacion_backend.exception.ReglaNegocioException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -41,7 +43,8 @@ public class MLClientService {
 
         } catch (Exception e) {
             log.error("Error calling ML service at {}", mlApiUrl, e);
-            throw new RuntimeException("No se pudo obtener la predicción del servicio de ML");
+            throw new ReglaNegocioException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "El servicio de predicción no está disponible en este momento. Intenta nuevamente en unos segundos");
         }
     }
 }

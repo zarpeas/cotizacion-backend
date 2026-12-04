@@ -2,14 +2,15 @@ package com.cotizacion.cotizacion_backend.service;
 
 import com.cotizacion.cotizacion_backend.dto.*;
 import com.cotizacion.cotizacion_backend.entity.*;
+import com.cotizacion.cotizacion_backend.exception.ReglaNegocioException;
 import com.cotizacion.cotizacion_backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** Resuelve catálogos, arma el request al ML y aplica la regla de markup. */
 @Service
 public class CotizacionCalculoService {
 
@@ -21,7 +22,7 @@ public class CotizacionCalculoService {
     @Autowired private EspesorRepository espesorRepo;
     @Autowired private ReglasMarkupRepository reglasMarkupRepo;
 
-    /** Resultado reutilizable por el guardado y la actualización. */
+
     public record Resultado(
             CategoriaProducto categoria,
             Base base,
@@ -35,21 +36,17 @@ public class CotizacionCalculoService {
             BigDecimal costoFabricacion,
             BigDecimal precioVentaSugerido) {}
 
-    /**
-     * @param forzarSinPuerta reproducing el comportamiento del endpoint /predecir,
-     *                        donde el tipo de puerta 4 se trata siempre como sin puerta.
-     */
     public Resultado calcular(MuebleInputDTO input, boolean forzarSinPuerta) {
         CategoriaProducto categoria = categoriaRepo.findById(input.getIdCategoriaProducto())
-                .orElseThrow(() -> new RuntimeException("Categoría no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "La categoría de producto seleccionada no existe"));
         Base base = baseRepo.findById(input.getIdBase())
-                .orElseThrow(() -> new RuntimeException("Base no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "La base seleccionada no existe"));
         Cerradura cerradura = cerraduraRepo.findById(input.getIdCerradura())
-                .orElseThrow(() -> new RuntimeException("Cerradura no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "La cerradura seleccionada no existe"));
         TipoPuerta tipoPuerta = tipoPuertaRepo.findById(input.getIdTipoPuerta())
-                .orElseThrow(() -> new RuntimeException("Tipo de puerta no encontrado"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "El tipo de puerta seleccionado no existe"));
         Espesor espesor = espesorRepo.findById(input.getIdEspesor())
-                .orElseThrow(() -> new RuntimeException("Espesor no encontrado"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "El espesor seleccionado no existe"));
 
         Integer nPuertas = (input.getCantidadPuertas() != null) ? input.getCantidadPuertas() : 0;
         Integer nCuerpos = (input.getCantidadCasilleros() != null && input.getCantidadCasilleros() > 0)
@@ -90,12 +87,11 @@ public class CotizacionCalculoService {
 
         Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
         ReglasMarkup regla = reglasMarkupRepo.findReglaByCantidad(cantidadMuebles)
-                .orElseThrow(() -> new RuntimeException("No existe regla de markup para la cantidad: " + cantidadMuebles));
+                .orElseThrow(() -> new ReglaNegocioException("No hay una regla de precio configurada para " + cantidadMuebles
+                        + " muebles. Contacta al administrador"));
 
         BigDecimal costoCrudo = prediccion.getCostoFabricacionUnitario();
-        // El peso chileno no tiene centavos: se guarda en pesos enteros.
         BigDecimal costoFabricacion = costoCrudo.setScale(0, RoundingMode.HALF_UP);
-        // El precio usa el costo ya redondeado que muestra el wizard y se redondea una sola vez.
         BigDecimal precioVentaSugerido = costoFabricacion.multiply(regla.getMarkup())
                 .setScale(0, RoundingMode.HALF_UP);
 
@@ -104,7 +100,6 @@ public class CotizacionCalculoService {
                 nPuertas, nCuerpos, costoFabricacion, precioVentaSugerido);
     }
 
-    /** Respuesta común a predicción, guardado y actualización. */
     public CotizacionResponseDTO respuesta(Resultado resultado) {
         PrediccionResponseDTO prediccion = resultado.prediccion();
         ReglasMarkup regla = resultado.regla();

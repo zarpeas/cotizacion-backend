@@ -21,6 +21,24 @@ public interface CotizacionDetalleRepository extends JpaRepository<CotizacionDet
 
     List<CotizacionDetalle> findByCotizacion_IdCotizacion(Integer idCotizacion);
 
+    // Variantes acotadas al usuario: el asesor solo agrega los montos de sus propias cotizaciones.
+    @Query("SELECT COALESCE(SUM(c.precioVentaSugerido), 0) FROM CotizacionDetalle c " +
+            "WHERE c.cotizacion.usuario.idUsuario = :idUsuario")
+    Double sumPrecioSugeridoPorUsuario(@Param("idUsuario") Integer idUsuario);
+
+    @Query("SELECT COALESCE(AVG(c.precioVentaSugerido), 0) FROM CotizacionDetalle c " +
+            "WHERE c.cotizacion.usuario.idUsuario = :idUsuario")
+    Double avgPrecioSugeridoPorUsuario(@Param("idUsuario") Integer idUsuario);
+
+    @Query(value = "SELECT cat.nombre, COUNT(d.id_cotizacion_detalle) " +
+            "FROM cotizacion_detalle d " +
+            "JOIN categorias_producto cat ON d.id_categorias_producto = cat.id_categorias_producto " +
+            "JOIN cotizacion c ON c.id_cotizacion = d.id_cotizacion " +
+            "WHERE c.id_usuario = :idUsuario " +
+            "GROUP BY cat.nombre " +
+            "ORDER BY COUNT(d.id_cotizacion_detalle) DESC", nativeQuery = true)
+    List<Object[]> getDistribucionPorFamiliaPorUsuario(@Param("idUsuario") Integer idUsuario);
+
     @Query(value = "SELECT cat.nombre, COUNT(d.id_cotizacion_detalle) " +
             "FROM cotizacion_detalle d " +
             "JOIN categorias_producto cat ON d.id_categorias_producto = cat.id_categorias_producto " +
@@ -40,7 +58,7 @@ public interface CotizacionDetalleRepository extends JpaRepository<CotizacionDet
                                            @Param("familia") String familia,
                                            @Param("fechaInicio") LocalDateTime fechaInicio);
 
-    // Consulta para obtener las características más solicitadas (Color, Cerradura, Base, Puerta, Espesor)
+
     @Query(value = "SELECT caracteristica, COUNT(*) as cantidad FROM ( " +
             "  SELECT col.nombre AS caracteristica FROM cotizacion_detalle cd " +
             "  INNER JOIN cotizacion c ON c.id_cotizacion = cd.id_cotizacion " +

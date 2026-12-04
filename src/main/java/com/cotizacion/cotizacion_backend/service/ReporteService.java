@@ -127,10 +127,7 @@ public class ReporteService {
                 .build();
     }
 
-    /**
-     * Traduce el periodo del reporte a una fecha de inicio.
-     * Valores aceptados: 3m (por defecto), 6m, anio.
-     */
+
     private LocalDateTime calcularFechaInicio(String periodo) {
         LocalDate hoy = LocalDate.now();
         String p = periodo == null ? "" : periodo.trim().toLowerCase();

@@ -6,6 +6,7 @@ import com.cotizacion.cotizacion_backend.entity.CotizacionDetalle;
 import com.cotizacion.cotizacion_backend.repository.ClienteRepository;
 import com.cotizacion.cotizacion_backend.repository.CotizacionDetalleRepository;
 import com.cotizacion.cotizacion_backend.repository.CotizacionRepository;
+import com.cotizacion.cotizacion_backend.security.AppUserPrincipal;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -19,20 +20,33 @@ public class DashboardService {
     @Autowired private CotizacionRepository cotizacionRepo;
     @Autowired private CotizacionDetalleRepository detalleRepo;
 
-    public DashboardStatsDTO obtenerEstadisticas() {
+    public DashboardStatsDTO obtenerEstadisticas(AppUserPrincipal principal) {
 
+        Integer idUsuario = idUsuarioFiltro(principal);
+
+        // Los clientes son compartidos por la empresa
         Long totalClientes = clienteRepo.count();
-        Long totalCotizaciones = cotizacionRepo.count();
-        Long cotizacionesMes = cotizacionRepo.countCotizacionesMesActual();
+        Long totalCotizaciones = idUsuario == null
+                ? cotizacionRepo.count()
+                : cotizacionRepo.countByUsuario_IdUsuario(idUsuario);
+        Long cotizacionesMes = idUsuario == null
+                ? cotizacionRepo.countCotizacionesMesActual()
+                : cotizacionRepo.countCotizacionesMesActualPorUsuario(idUsuario);
 
-        Double ingresos = detalleRepo.sumPrecioSugerido();
+        Double ingresos = idUsuario == null
+                ? detalleRepo.sumPrecioSugerido()
+                : detalleRepo.sumPrecioSugeridoPorUsuario(idUsuario);
         if (ingresos == null) ingresos = 0.0;
 
-        Double promedio = detalleRepo.avgPrecioSugerido();
+        Double promedio = idUsuario == null
+                ? detalleRepo.avgPrecioSugerido()
+                : detalleRepo.avgPrecioSugeridoPorUsuario(idUsuario);
         if (promedio == null) promedio = 0.0;
 
         // Gráfico de barras
-        List<Object[]> evolucionRaw = cotizacionRepo.getEvolucionUltimos6Meses();
+        List<Object[]> evolucionRaw = idUsuario == null
+                ? cotizacionRepo.getEvolucionUltimos6Meses()
+                : cotizacionRepo.getEvolucionUltimos6MesesPorUsuario(idUsuario);
         List<MesDataDTO> porMes = new ArrayList<>();
         for (Object[] obj : evolucionRaw) {
             porMes.add(MesDataDTO.builder()
@@ -43,7 +57,9 @@ public class DashboardService {
         }
 
         // Gráfico de dona
-        List<Object[]> familiasRaw = detalleRepo.getDistribucionPorFamilia();
+        List<Object[]> familiasRaw = idUsuario == null
+                ? detalleRepo.getDistribucionPorFamilia()
+                : detalleRepo.getDistribucionPorFamiliaPorUsuario(idUsuario);
         List<FamiliaDataDTO> porFamilia = new ArrayList<>();
         for (Object[] obj : familiasRaw) {
             porFamilia.add(FamiliaDataDTO.builder()
@@ -53,7 +69,9 @@ public class DashboardService {
         }
 
         // Tabla de Cotizaciones Recientes
-        List<Cotizacion> recientesRaw = cotizacionRepo.findTop5ByOrderByIdCotizacionDesc();
+        List<Cotizacion> recientesRaw = idUsuario == null
+                ? cotizacionRepo.findTop5ByOrderByIdCotizacionDesc()
+                : cotizacionRepo.findTop5ByUsuario_IdUsuarioOrderByIdCotizacionDesc(idUsuario);
         List<CotizacionRecienteDTO> recientes = new ArrayList<>();
 
         for (Cotizacion c : recientesRaw) {
@@ -93,5 +111,14 @@ public class DashboardService {
                 .porMes(porMes)
                 .porFamilia(porFamilia)
                 .build();
+    }
+
+    /** null = sin filtro (admin); el asesor solo agrega lo suyo. */
+    private Integer idUsuarioFiltro(AppUserPrincipal principal) {
+        return esAdmin(principal) ? null : principal.getIdUsuario();
+    }
+
+    private boolean esAdmin(AppUserPrincipal principal) {
+        return principal != null && "ADMIN".equalsIgnoreCase(principal.getRol());
     }
 }

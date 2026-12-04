@@ -3,8 +3,10 @@ package com.cotizacion.cotizacion_backend.service;
 import com.cotizacion.cotizacion_backend.dto.UsuarioRequestDTO;
 import com.cotizacion.cotizacion_backend.dto.UsuarioResponseDTO;
 import com.cotizacion.cotizacion_backend.entity.Usuario;
+import com.cotizacion.cotizacion_backend.exception.ReglaNegocioException;
 import com.cotizacion.cotizacion_backend.repository.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,10 +30,10 @@ public class UsuarioService {
     @Transactional
     public UsuarioResponseDTO crearUsuario(UsuarioRequestDTO dto) {
         if (usuarioRepo.existsByUsername(dto.getUsername())) {
-            throw new RuntimeException("El nombre de usuario ya existe.");
+            throw new ReglaNegocioException(HttpStatus.CONFLICT, "El nombre de usuario ya existe");
         }
         if (usuarioRepo.existsByCorreo(dto.getCorreo())) {
-            throw new RuntimeException("El correo electrónico ya está registrado.");
+            throw new ReglaNegocioException(HttpStatus.CONFLICT, "El correo electrónico ya está registrado");
         }
 
         Usuario usuario = new Usuario();
@@ -52,13 +54,13 @@ public class UsuarioService {
     @Transactional
     public UsuarioResponseDTO actualizarUsuario(Integer id, UsuarioRequestDTO dto) {
         Usuario usuario = usuarioRepo.findById(id.longValue())
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
 
         if (!usuario.getUsername().equals(dto.getUsername()) && usuarioRepo.existsByUsername(dto.getUsername())) {
-            throw new RuntimeException("El nombre de usuario ya existe.");
+            throw new ReglaNegocioException(HttpStatus.CONFLICT, "El nombre de usuario ya existe");
         }
         if (!usuario.getCorreo().equals(dto.getCorreo()) && usuarioRepo.existsByCorreo(dto.getCorreo())) {
-            throw new RuntimeException("El correo electrónico ya está registrado.");
+            throw new ReglaNegocioException(HttpStatus.CONFLICT, "El correo electrónico ya está registrado");
         }
 
         usuario.setNombres(dto.getNombres());
@@ -79,7 +81,7 @@ public class UsuarioService {
     @Transactional
     public void cambiarEstado(Integer id, Boolean activo) {
         Usuario usuario = usuarioRepo.findById(id.longValue())
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
         usuario.setEstado(activo);
         usuarioRepo.save(usuario);
     }
@@ -99,7 +101,7 @@ public class UsuarioService {
     }
     public UsuarioResponseDTO obtenerPorId(Integer id) {
         Usuario usuario = usuarioRepo.findById(id.longValue())
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
         return mapToDTO(usuario);
     }
 }

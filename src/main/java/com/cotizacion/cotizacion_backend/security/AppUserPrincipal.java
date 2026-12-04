@@ -8,7 +8,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.Collection;
 import java.util.List;
 
-/** Authenticated user whose id and role are taken from the database, never from the browser. */
+
 public class AppUserPrincipal implements UserDetails {
 
     private final Integer idUsuario;

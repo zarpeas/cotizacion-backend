@@ -11,10 +11,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Fachada estable para los controladores. La identidad y el rol vienen del principal autenticado;
- * la lógica real está separada en consultas, escrituras y cálculo de precios/ML.
- */
 @Service
 public class CotizacionService {
 
@@ -28,7 +24,8 @@ public class CotizacionService {
 
     public Page<CotizacionListadoDTO> listarCotizaciones(String search, String estado,
                                                          Pageable pageable, AppUserPrincipal principal) {
-        return consulta.listarCotizaciones(search, estado, pageable, idUsuarioFiltro(principal));
+
+        return consulta.listarCotizaciones(search, estado, pageable, null);
     }
 
     public CotizacionResponseDTO procesarCotizacion(MuebleInputDTO input) {
@@ -62,50 +59,39 @@ public class CotizacionService {
     }
 
     public void cancelarCotizacion(Integer id, String motivo, AppUserPrincipal principal) {
-        verificarPropietario(id, principal);
-        comando.cancelar(id, motivo);
+        verificarExistencia(id);
+        comando.cancelar(id, motivo, principal.getIdUsuario());
     }
 
     public CotizacionListadoDTO obtenerCotizacionPorId(Integer id, AppUserPrincipal principal) {
-        verificarPropietario(id, principal);
+        verificarExistencia(id);
         return consulta.obtenerCotizacionPorId(id);
     }
 
     public CotizacionResponseDTO actualizarCotizacion(Integer idCotizacion, MuebleInputDTO input,
                                                        AppUserPrincipal principal) {
-        verificarPropietario(idCotizacion, principal);
-        return comando.actualizar(idCotizacion, input);
+        verificarExistencia(idCotizacion);
+        return comando.actualizar(idCotizacion, input, principal.getIdUsuario());
     }
 
     public CotizacionDetalleDTO obtenerCotizacionDetalle(Integer id, AppUserPrincipal principal) {
-        verificarPropietario(id, principal);
+        verificarExistencia(id);
         return consulta.obtenerCotizacionDetalle(id);
     }
 
     public CotizacionDetalleDTO reestimarCotizacion(Integer id, CotizacionReestimacionDTO input,
                                                     AppUserPrincipal principal) {
-        verificarPropietario(id, principal);
-        return comando.reestimar(id, input);
+        verificarExistencia(id);
+        return comando.reestimar(id, input, principal.getIdUsuario());
     }
 
-    public void aceptarCotizacion(Integer id) {
-        comando.aceptar(id);
+    public void aceptarCotizacion(Integer id, AppUserPrincipal principal) {
+        comando.aceptar(id, principal.getIdUsuario());
     }
 
-    private Integer idUsuarioFiltro(AppUserPrincipal principal) {
-        return esAdmin(principal) ? null : principal.getIdUsuario();
-    }
-
-    private boolean esAdmin(AppUserPrincipal principal) {
-        return principal != null && "ADMIN".equalsIgnoreCase(principal.getRol());
-    }
-
-    private void verificarPropietario(Integer id, AppUserPrincipal principal) {
-        if (esAdmin(principal)) {
-            return;
-        }
-        if (principal == null || !cotizacionRepo.existsByIdCotizacionAndUsuario_IdUsuario(id, principal.getIdUsuario())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tiene acceso a esta cotización");
+    private void verificarExistencia(Integer id) {
+        if (!cotizacionRepo.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cotización no encontrada");
         }
     }
 }

@@ -8,6 +8,7 @@ import com.cotizacion.cotizacion_backend.entity.Color;
 import com.cotizacion.cotizacion_backend.entity.Espesor;
 import com.cotizacion.cotizacion_backend.entity.TipoPuerta;
 import com.cotizacion.cotizacion_backend.entity.Usuario;
+import com.cotizacion.cotizacion_backend.exception.ReglaNegocioException;
 import com.cotizacion.cotizacion_backend.repository.CotizacionDetalleRepository;
 import com.cotizacion.cotizacion_backend.repository.CotizacionRepository;
 import com.cotizacion.cotizacion_backend.repository.ColorRepository;
@@ -16,13 +17,13 @@ import com.cotizacion.cotizacion_backend.repository.TipoPuertaRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-/** Lecturas de cotizaciones: listado, resumen por id y detalle. */
 @Service
 public class CotizacionConsultaService {
 
@@ -42,17 +43,17 @@ public class CotizacionConsultaService {
     @Transactional(readOnly = true)
     public CotizacionListadoDTO obtenerCotizacionPorId(Integer id) {
         Cotizacion c = cotizacionRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cotización no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cotización no encontrada"));
         return mapToDTO(c);
     }
 
     @Transactional(readOnly = true)
     public CotizacionDetalleDTO obtenerCotizacionDetalle(Integer id) {
         Cotizacion c = cotizacionRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cotización no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cotización no encontrada"));
 
         List<CotizacionDetalle> detalles = detalleRepo.findByCotizacion_IdCotizacion(id);
-        if (detalles.isEmpty()) throw new RuntimeException("La cotización no tiene detalles");
+        if (detalles.isEmpty()) throw new ReglaNegocioException("La cotización no tiene productos registrados");
 
         CotizacionDetalle d = detalles.get(0);
 
@@ -98,6 +99,7 @@ public class CotizacionConsultaService {
                 .cantidadBandejas(d.getCantidadBandejas())
                 .cantidadCasilleros(d.getCantidadCasilleros())
                 .techoInclinado(d.getTechoInclinado())
+                .costoFabricacionUni(d.getCostoFabricacionUni())
                 .costoFabricacion(d.getCostoFabricacion())
                 .markupAplicado(d.getMarkupAplicado())
                 .confianzaMl(d.getConfianzaMl())
