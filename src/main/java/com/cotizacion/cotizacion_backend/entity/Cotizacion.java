@@ -1,10 +1,19 @@
 package com.cotizacion.cotizacion_backend.entity;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 import java.time.LocalDateTime;
 
-@Data
+
+@Getter
+@Setter
+@ToString
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
+@NoArgsConstructor
 @Entity
 @Table(name = "cotizacion")
 public class Cotizacion {
@@ -12,6 +21,7 @@ public class Cotizacion {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_cotizacion")
+    @EqualsAndHashCode.Include
     private Integer idCotizacion;
 
     // ESTA ES LA PARTE CRÍTICA

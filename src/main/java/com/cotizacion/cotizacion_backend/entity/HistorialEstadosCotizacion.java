@@ -3,12 +3,18 @@ package com.cotizacion.cotizacion_backend.entity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 
-@Data
+@Getter
+@Setter
+@ToString
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -19,6 +25,7 @@ public class HistorialEstadosCotizacion {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_historial_estados")
+    @EqualsAndHashCode.Include
     private Long id_historial_estados;
 
 
@@ -48,7 +55,7 @@ public class HistorialEstadosCotizacion {
         this.fecha = LocalDateTime.now();
     }
 
-    enum EstadoCotizacion {
+    public enum EstadoCotizacion {
         Pendiente,
         Aceptada,
         Cancelada

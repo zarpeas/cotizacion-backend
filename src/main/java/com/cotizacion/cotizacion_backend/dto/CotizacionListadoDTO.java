@@ -16,6 +16,8 @@ public class CotizacionListadoDTO {
     private BigDecimal montoTotal;
     private String estado;
     private String motivo;
+    private Integer idUsuario;
+    private String usuarioNombre;
 
     public CotizacionListadoDTO() {}
 

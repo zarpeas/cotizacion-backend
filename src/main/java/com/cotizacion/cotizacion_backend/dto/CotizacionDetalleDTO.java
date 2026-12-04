@@ -37,6 +37,7 @@ public class CotizacionDetalleDTO {
     private String codiFamilia;
     private Integer cantidadCasilleros;
     // Finanzas (ML)
+    private BigDecimal costoFabricacionUni;
     private BigDecimal costoFabricacion;
     private BigDecimal markupAplicado;
     private BigDecimal confianzaMl;

@@ -7,6 +7,8 @@ import com.cotizacion.cotizacion_backend.entity.CotizacionDetalle;
 import com.cotizacion.cotizacion_backend.entity.Color;
 import com.cotizacion.cotizacion_backend.entity.Espesor;
 import com.cotizacion.cotizacion_backend.entity.TipoPuerta;
+import com.cotizacion.cotizacion_backend.entity.Usuario;
+import com.cotizacion.cotizacion_backend.exception.ReglaNegocioException;
 import com.cotizacion.cotizacion_backend.repository.CotizacionDetalleRepository;
 import com.cotizacion.cotizacion_backend.repository.CotizacionRepository;
 import com.cotizacion.cotizacion_backend.repository.ColorRepository;
@@ -15,13 +17,13 @@ import com.cotizacion.cotizacion_backend.repository.TipoPuertaRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-/** Lecturas de cotizaciones: listado, resumen por id y detalle. */
 @Service
 public class CotizacionConsultaService {
 
@@ -32,25 +34,26 @@ public class CotizacionConsultaService {
     @Autowired private TipoPuertaRepository tipoPuertaRepo;
 
     @Transactional(readOnly = true)
-    public Page<CotizacionListadoDTO> listarCotizaciones(String search, String estado, Pageable pageable) {
-        Page<Cotizacion> pageEntidades = cotizacionRepo.buscarConFiltros(search, estado, pageable);
+    public Page<CotizacionListadoDTO> listarCotizaciones(String search, String estado, Pageable pageable,
+                                                         Integer idUsuario) {
+        Page<Cotizacion> pageEntidades = cotizacionRepo.buscarConFiltros(search, estado, idUsuario, pageable);
         return pageEntidades.map(this::mapToDTO);
     }
 
     @Transactional(readOnly = true)
     public CotizacionListadoDTO obtenerCotizacionPorId(Integer id) {
         Cotizacion c = cotizacionRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cotización no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cotización no encontrada"));
         return mapToDTO(c);
     }
 
     @Transactional(readOnly = true)
     public CotizacionDetalleDTO obtenerCotizacionDetalle(Integer id) {
         Cotizacion c = cotizacionRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cotización no encontrada"));
+                .orElseThrow(() -> new ReglaNegocioException(HttpStatus.NOT_FOUND, "Cotización no encontrada"));
 
         List<CotizacionDetalle> detalles = detalleRepo.findByCotizacion_IdCotizacion(id);
-        if (detalles.isEmpty()) throw new RuntimeException("La cotización no tiene detalles");
+        if (detalles.isEmpty()) throw new ReglaNegocioException("La cotización no tiene productos registrados");
 
         CotizacionDetalle d = detalles.get(0);
 
@@ -96,6 +99,7 @@ public class CotizacionConsultaService {
                 .cantidadBandejas(d.getCantidadBandejas())
                 .cantidadCasilleros(d.getCantidadCasilleros())
                 .techoInclinado(d.getTechoInclinado())
+                .costoFabricacionUni(d.getCostoFabricacionUni())
                 .costoFabricacion(d.getCostoFabricacion())
                 .markupAplicado(d.getMarkupAplicado())
                 .confianzaMl(d.getConfianzaMl())
@@ -112,6 +116,15 @@ public class CotizacionConsultaService {
         dto.setClienteNombre(c.getCliente() != null ? c.getCliente().getRazonSocial() : "Cliente Desconocido");
         dto.setEstado(c.getEstado());
         dto.setMotivo("RECHAZADA".equalsIgnoreCase(c.getEstado()) ? c.getObservaciones() : null);
+
+        Usuario usuario = c.getUsuario();
+        if (usuario != null) {
+            dto.setIdUsuario(usuario.getIdUsuario());
+            String nombre = String.join(" ",
+                    usuario.getNombres() == null ? "" : usuario.getNombres().trim(),
+                    usuario.getApellidos() == null ? "" : usuario.getApellidos().trim()).trim();
+            dto.setUsuarioNombre(nombre.isEmpty() ? usuario.getUsername() : nombre);
+        }
 
         List<CotizacionDetalle> detalles = detalleRepo.findByCotizacion_IdCotizacion(c.getIdCotizacion());
 

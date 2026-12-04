@@ -3,12 +3,18 @@ package com.cotizacion.cotizacion_backend.entity;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 import java.math.BigDecimal;
 
-@Data
+@Getter
+@Setter
+@ToString
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -19,9 +25,9 @@ public class CotizacionDetalle {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_cotizacion_detalle")
+    @EqualsAndHashCode.Include
     private Integer idCotizacionDetalle;
 
-    // --- RELACIONES (Llaves Foráneas) ---
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_cotizacion", nullable = false)
@@ -52,7 +58,6 @@ public class CotizacionDetalle {
     @Column(name = "id_reglas_markup")
     private Integer idReglasMarkup;
 
-    // --- CARACTERÍSTICAS DEL MUEBLE ---
 
     @Column(name = "familia_producto", length = 100)
     private String familia_producto;
@@ -83,6 +88,9 @@ public class CotizacionDetalle {
     private Boolean techoInclinado;
 
     // --- RESULTADOS DEL MACHINE LEARNING Y MARKUP ---
+
+    @Column(name = "costo_fabricacion_uni", precision = 12, scale = 0)
+    private BigDecimal costoFabricacionUni;
 
     @Column(name = "costo_fabricacion", precision = 12, scale = 0)
     private BigDecimal costoFabricacion;
