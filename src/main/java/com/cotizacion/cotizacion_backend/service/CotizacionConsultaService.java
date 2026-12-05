@@ -96,6 +96,7 @@ public class CotizacionConsultaService {
                 .cantidadBandejas(d.getCantidadBandejas())
                 .cantidadCasilleros(d.getCantidadCasilleros())
                 .techoInclinado(d.getTechoInclinado())
+                .costoFabricacionUni(d.getCostoFabricacionUni())
                 .costoFabricacion(d.getCostoFabricacion())
                 .markupAplicado(d.getMarkupAplicado())
                 .confianzaMl(d.getConfianzaMl())

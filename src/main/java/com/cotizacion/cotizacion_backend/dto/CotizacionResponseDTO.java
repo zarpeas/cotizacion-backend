@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 public class CotizacionResponseDTO {
     private BigDecimal costoFabricacionUnitario;
     private BigDecimal precioVentaSugerido;
+    private BigDecimal markupAplicado;
     private BigDecimal confianzaR2;
     private String modelo;
     private Boolean aplicaDescuento;

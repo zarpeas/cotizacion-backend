@@ -84,6 +84,9 @@ public class CotizacionDetalle {
 
     // --- RESULTADOS DEL MACHINE LEARNING Y MARKUP ---
 
+    @Column(name = "costo_fabricacion_uni", precision = 12, scale = 0)
+    private BigDecimal costoFabricacionUni;
+
     @Column(name = "costo_fabricacion", precision = 12, scale = 0)
     private BigDecimal costoFabricacion;
 

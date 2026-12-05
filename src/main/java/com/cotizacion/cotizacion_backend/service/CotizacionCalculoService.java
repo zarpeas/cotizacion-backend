@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** Resuelve catálogos, arma el request al ML y aplica la regla de markup. */
+
 @Service
 public class CotizacionCalculoService {
 
@@ -20,8 +20,9 @@ public class CotizacionCalculoService {
     @Autowired private TipoPuertaRepository tipoPuertaRepo;
     @Autowired private EspesorRepository espesorRepo;
     @Autowired private ReglasMarkupRepository reglasMarkupRepo;
+    @Autowired private ColorRepository colorRepo;
 
-    /** Resultado reutilizable por el guardado y la actualización. */
+
     public record Resultado(
             CategoriaProducto categoria,
             Base base,
@@ -35,10 +36,7 @@ public class CotizacionCalculoService {
             BigDecimal costoFabricacion,
             BigDecimal precioVentaSugerido) {}
 
-    /**
-     * @param forzarSinPuerta reproducing el comportamiento del endpoint /predecir,
-     *                        donde el tipo de puerta 4 se trata siempre como sin puerta.
-     */
+
     public Resultado calcular(MuebleInputDTO input, boolean forzarSinPuerta) {
         CategoriaProducto categoria = categoriaRepo.findById(input.getIdCategoriaProducto())
                 .orElseThrow(() -> new RuntimeException("Categoría no encontrada"));
@@ -63,10 +61,21 @@ public class CotizacionCalculoService {
 
         String productoTxt = "Locker " + nPuertas + " puertas";
         if (nPuertas == 0) {
-            productoTxt = "Locker " + nCuerpos + " casilleros (sin puerta)";
+            // El ML deduce los cuerpos de producto_txt, por eso "sin puerta" los
+            // escribe como cuerpos: es el n_cuerpos que usa el modelo.
+            productoTxt = "Locker " + nCuerpos + " cuerpos (sin puerta)";
         } else if (nCuerpos > 1) {
             productoTxt = "Locker " + nCuerpos + " cuerpos " + nPuertas + " puertas";
         }
+
+        Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
+        Integer casilleros = (input.getCantidadCasilleros() != null && input.getCantidadCasilleros() > 0)
+                ? input.getCantidadCasilleros()
+                : 0;
+        Integer bandejas = (input.getCantidadBandejas() != null) ? input.getCantidadBandejas() : 0;
+        String color = colorRepo.findById(input.getIdColor() != null ? input.getIdColor() : 1)
+                .map(Color::getNombre)
+                .orElse("Gris Eco");
 
         PrediccionRequestDTO requestML = PrediccionRequestDTO.builder()
                 .familia(categoria.getNombre())
@@ -77,18 +86,18 @@ public class CotizacionCalculoService {
                 .kgTotal(input.getKgTotal())
                 .cerradura(cerradura.getNombre())
                 .base(base.getNombre())
-                .techoInclinado(input.getTechoInclinado() != null && input.getTechoInclinado() ? 1 : 0)
-                .nPuertas(nPuertas != null ? nPuertas : 0)
-                .nCuerpos(nCuerpos != null ? nCuerpos : 1)
                 .tipoPuerta(tipoPuerta.getNombre())
-                .bandejas(input.getCantidadBandejas())
-                .divisiones(input.getDivisiones())
+                .numeroPuertas(nPuertas != null ? nPuertas : 0)
+                .numeroPuertasCasilleros(casilleros)
+                .bandejas(bandejas)
+                .techoInclinado(input.getTechoInclinado() != null && input.getTechoInclinado() ? 1 : 0)
                 .productoTxt(productoTxt)
+                .cantidad(cantidadMuebles)
+                .color(color)
                 .build();
 
         PrediccionResponseDTO prediccion = mlClientService.obtenerPrediccion(requestML);
 
-        Integer cantidadMuebles = (input.getCantidad() != null) ? input.getCantidad() : 1;
         ReglasMarkup regla = reglasMarkupRepo.findReglaByCantidad(cantidadMuebles)
                 .orElseThrow(() -> new RuntimeException("No existe regla de markup para la cantidad: " + cantidadMuebles));
 
@@ -104,7 +113,7 @@ public class CotizacionCalculoService {
                 nPuertas, nCuerpos, costoFabricacion, precioVentaSugerido);
     }
 
-    /** Respuesta común a predicción, guardado y actualización. */
+
     public CotizacionResponseDTO respuesta(Resultado resultado) {
         PrediccionResponseDTO prediccion = resultado.prediccion();
         ReglasMarkup regla = resultado.regla();
@@ -112,6 +121,7 @@ public class CotizacionCalculoService {
         return CotizacionResponseDTO.builder()
                 .costoFabricacionUnitario(resultado.costoFabricacion())
                 .precioVentaSugerido(resultado.precioVentaSugerido())
+                .markupAplicado(regla.getMarkup())
                 .confianzaR2(prediccion.getConfianzaR2())
                 .mapeEsperadoPct(prediccion.getMapeEsperadoPct())
                 .mapeMedianaPct(prediccion.getMapeMedianaPct())

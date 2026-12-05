@@ -84,6 +84,7 @@ public class CotizacionComandoService {
         detalle.setCantidadBandejas(input.getCantidadBandejas());
         detalle.setTechoInclinado(input.getTechoInclinado() != null && input.getTechoInclinado());
         detalle.setCostoFabricacion(costoFab);
+        detalle.setCostoFabricacionUni(costoFab);
         detalle.setConfianzaMl(responseML.getMapeEsperadoPct());
         detalle.setErrorPromedioMape(responseML.getMapeMedianaPct());
         detalle.setVersionModeloMl(responseML.getModelo());
@@ -149,6 +150,9 @@ public class CotizacionComandoService {
         detalle.setCantidadBandejas(input.getCantidadBandejas());
         detalle.setTechoInclinado(input.getTechoInclinado() != null && input.getTechoInclinado());
 
+        if (detalle.getCostoFabricacionUni() == null) {
+            detalle.setCostoFabricacionUni(detalle.getCostoFabricacion());
+        }
         detalle.setCostoFabricacion(costoFab);
         detalle.setConfianzaMl(responseML.getMapeEsperadoPct());
         detalle.setErrorPromedioMape(responseML.getMapeMedianaPct());
@@ -204,6 +208,9 @@ public class CotizacionComandoService {
 
         BigDecimal precioSugerido = costo.multiply(markup).setScale(0, RoundingMode.HALF_UP);
 
+        if (detalle.getCostoFabricacionUni() == null) {
+            detalle.setCostoFabricacionUni(detalle.getCostoFabricacion());
+        }
         detalle.setCostoFabricacion(costo.setScale(0, RoundingMode.HALF_UP));
         detalle.setMarkupAplicado(markup);
         detalle.setPrecioVentaSugerido(precioSugerido);
