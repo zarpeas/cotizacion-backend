@@ -114,6 +114,13 @@ public class CotizacionConsultaService {
         dto.setEstado(c.getEstado());
         dto.setMotivo("RECHAZADA".equalsIgnoreCase(c.getEstado()) ? c.getObservaciones() : null);
 
+        if (c.getUsuario() != null) {
+            dto.setIdUsuario(c.getUsuario().getIdUsuario());
+            String nombre = ((c.getUsuario().getNombres() != null ? c.getUsuario().getNombres() : "")
+                    + " " + (c.getUsuario().getApellidos() != null ? c.getUsuario().getApellidos() : "")).trim();
+            dto.setUsuarioNombre(nombre.isEmpty() ? c.getUsuario().getUsername() : nombre);
+        }
+
         List<CotizacionDetalle> detalles = detalleRepo.findByCotizacion_IdCotizacion(c.getIdCotizacion());
 
         if (detalles != null && !detalles.isEmpty()) {
